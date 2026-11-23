@@ -1,0 +1,9 @@
+node_modules/
+.next/
+out/
+.env*.local
+*.sql
+!scripts/*.sql
+*.log
+*.tsbuildinfo
+.DS_Store
