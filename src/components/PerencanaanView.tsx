@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Loader2, Plus, Search, Trash2, X } from "lucide-react";
+import { Loader2, Plus, Printer, Search, Trash2, X } from "lucide-react";
 import { useAppContext } from "@/components/AppShell";
+import { CetakRkbmdDialog } from "@/components/CetakRkbmdDialog";
 import { DataPagination } from "@/components/DataPagination";
 import { formatNumber, formatRupiah, formatTanggal } from "@/lib/format";
 
@@ -19,6 +20,7 @@ export function PerencanaanView({ jenis }: { jenis: "rkbmd" | "rkpbmd" }) {
   }>({ total: 0, totalNilai: 0, rows: [] });
 
   const [open, setOpen] = useState(false);
+  const [openCetakRkbmd, setOpenCetakRkbmd] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     tgl: `${user.tahun}-01-15`,
@@ -84,14 +86,25 @@ export function PerencanaanView({ jenis }: { jenis: "rkbmd" | "rkpbmd" }) {
             <span className="font-bold text-emerald-700">{formatRupiah(data.totalNilai)}</span>
           </p>
         </div>
-        {capability.canWritePerencanaan && (
-          <button
-            onClick={() => setOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold self-start"
-          >
-            <Plus className="w-4 h-4" /> Tambah Usulan {jenis.toUpperCase()}
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          {jenis === "rkbmd" && (
+            <button
+              type="button"
+              onClick={() => setOpenCetakRkbmd(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0d6efd] hover:bg-[#0b5ed7] text-white text-xs font-bold shadow-xs cursor-pointer"
+            >
+              <Printer className="w-4 h-4" /> Cetak R.K.B.M.D
+            </button>
+          )}
+          {capability.canWritePerencanaan && (
+            <button
+              onClick={() => setOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+            >
+              <Plus className="w-4 h-4" /> Tambah Usulan {jenis.toUpperCase()}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap gap-3">
@@ -116,7 +129,7 @@ export function PerencanaanView({ jenis }: { jenis: "rkbmd" | "rkpbmd" }) {
           className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
         >
           <option value="">Semua Tahun</option>
-          {["2026", "2025", "2024", "2023", "2022"].map((y) => (
+          {["2027", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017"].map((y) => (
             <option key={y} value={y}>
               Tahun {y}
             </option>
@@ -273,6 +286,14 @@ export function PerencanaanView({ jenis }: { jenis: "rkbmd" | "rkpbmd" }) {
             </form>
           </div>
         </div>
+      )}
+
+      {jenis === "rkbmd" && (
+        <CetakRkbmdDialog
+          open={openCetakRkbmd}
+          onClose={() => setOpenCetakRkbmd(false)}
+          defaultTahun={tahun || user.tahun || "2026"}
+        />
       )}
     </div>
   );

@@ -169,6 +169,17 @@ export async function getAuthorizedMenuForGroup(idGrup: string): Promise<NavGrou
     });
   }
 
+  // Ensure R K P B M D (C02) is available in Perencanaan menu whenever the group has R K B M D (C01)
+  const perencanaanItems = grouped.get("C");
+  if (perencanaanItems && !perencanaanItems.some((it) => it.href === "/perencanaan/rkpbmd")) {
+    perencanaanItems.push({
+      kode: "C02",
+      label: "R K P B M D",
+      href: "/perencanaan/rkpbmd",
+      pageId: "C",
+    });
+  }
+
   const result: NavGroup[] = [];
   for (const [pid, items] of grouped.entries()) {
     const meta = PAGE_GROUP_META[pid];

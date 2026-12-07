@@ -1,5 +1,5 @@
-import { PerencanaanView } from "@/components/PerencanaanView";
+import { RkbmdFlowView } from "@/components/RkbmdFlowView";
 
 export default function RkpbmdPage() {
-  return <PerencanaanView jenis="rkpbmd" />;
+  return <RkbmdFlowView jenis="rkpbmd" />;
 }

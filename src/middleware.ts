@@ -9,6 +9,7 @@ export async function middleware(request: NextRequest) {
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon") ||
+    pathname.startsWith("/icon") ||
     pathname.startsWith("/images") ||
     PUBLIC_PATHS.some((p) => pathname.startsWith(p))
   ) {

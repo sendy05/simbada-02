@@ -150,8 +150,13 @@ export function AppShell({
       {/* Brand Header */}
       <div className="px-4 py-3.5 border-b border-slate-700/70 bg-[#15222e] flex items-center justify-between">
         <Link href="/" className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow font-extrabold text-white text-base">
-            S
+          <div className="w-10 h-10 rounded-xl bg-white/95 p-1 flex items-center justify-center shadow shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/logo-simbada.png"
+              alt="Logo SIMBADA"
+              className="w-full h-full object-contain"
+            />
           </div>
           <div>
             <div className="font-bold text-white tracking-tight leading-tight flex items-center gap-1.5 text-sm">
@@ -266,9 +271,6 @@ export function AppShell({
                         }`}
                         title={item.label}
                       >
-                        <span className="text-[10px] font-mono text-slate-500 mr-1.5">
-                          {item.kode}
-                        </span>
                         {item.label}
                       </Link>
                     );
@@ -392,9 +394,6 @@ export function AppShell({
                                 onClick={() => setOpenDropdown(null)}
                                 className="flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 transition"
                               >
-                                <span className="font-mono text-[10px] text-slate-400">
-                                  {item.kode}
-                                </span>
                                 <span>{item.label}</span>
                               </Link>
                             ))}

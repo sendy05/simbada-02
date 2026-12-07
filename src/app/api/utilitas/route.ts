@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
       const { rows } = await query(
         `SELECT a.id, a.username, a.nm_pengguna, a.level, a.id_grup,
                 COALESCE(g.nm_grup, a.id_grup) AS nm_grup,
-                a.kd_unit, a.kd_sub, a.kd_upb, a.ket, a.status, a.kunci, a.date_create
+                a.kd_bidang, a.kd_unit, a.kd_sub, a.kd_upb, a.ket, a.status, a.kunci, a.date_create
          FROM admin a
          LEFT JOIN admin_grup g ON g.id_grup = a.id_grup
          ${wSql}
@@ -126,15 +126,22 @@ export async function POST(request: NextRequest) {
       const username = String(body.username || "").trim();
       const password = String(body.password || "").trim();
       const nmPengguna = String(body.nm_pengguna || username).trim();
-      if (!username || !password) {
-        return NextResponse.json({ error: "Username dan password wajib diisi" }, { status: 400 });
+      if (!username || !password || !nmPengguna) {
+        return NextResponse.json({ error: "Nama Pengguna, Username, dan Password wajib diisi" }, { status: 400 });
+      }
+      const existing = await query<{ id: number }>(
+        `SELECT id FROM admin WHERE LOWER(TRIM(username)) = LOWER($1) LIMIT 1`,
+        [username]
+      );
+      if (existing.rows.length > 0) {
+        return NextResponse.json({ error: `Username "${username}" sudah terdaftar` }, { status: 400 });
       }
       const hashed = await hashPassword(password);
       const { rows } = await query(
         `INSERT INTO admin
           (username, password, nm_pengguna, level, kd_prov, id_grup, kd_kab_kota, kd_bidang,
            kd_unit, kd_sub, kd_upb, ket, status, date_create, kunci)
-         VALUES ($1,$2,$3,$4,'12',$5,'2.10','',$6,$7,$8,$9,1,NOW(),0)
+         VALUES ($1,$2,$3,$4,'12',$5,'2.10',$6,$7,$8,$9,$10,1,NOW(),0)
          RETURNING id`,
         [
           username,
@@ -142,6 +149,7 @@ export async function POST(request: NextRequest) {
           nmPengguna,
           String(body.level || "2"),
           String(body.id_grup || "03"),
+          String(body.kd_bidang || ""),
           String(body.kd_unit || ""),
           String(body.kd_sub || ""),
           String(body.kd_upb || ""),
@@ -192,23 +200,69 @@ export async function PATCH(request: NextRequest) {
       const id = Number(body.id);
       if (!id) return NextResponse.json({ error: "ID user wajib diisi" }, { status: 400 });
 
+      // Protect Super Admin accounts from non-Super-Admin edits
+      const targetRes = await query<{ id: number; id_grup: string }>(
+        `SELECT id, id_grup FROM admin WHERE id = $1 LIMIT 1`,
+        [id]
+      );
+      if (targetRes.rows.length === 0) {
+        return NextResponse.json({ error: "User tidak ditemukan" }, { status: 404 });
+      }
+      const isSuperAdmin = session.id_grup === "01";
+      if (!isSuperAdmin && (targetRes.rows[0].id_grup === "01" || body.id_grup === "01")) {
+        return NextResponse.json(
+          { error: "Hanya Admin Super yang dapat mengubah akun Admin Super" },
+          { status: 403 }
+        );
+      }
+
+      // Check duplicate username if changing username
+      const nextUsername =
+        typeof body.username === "string" && body.username.trim() !== ""
+          ? body.username.trim()
+          : null;
+      if (nextUsername) {
+        const dup = await query<{ id: number }>(
+          `SELECT id FROM admin WHERE LOWER(TRIM(username)) = LOWER($1) AND id <> $2 LIMIT 1`,
+          [nextUsername, id]
+        );
+        if (dup.rows.length > 0) {
+          return NextResponse.json(
+            { error: `Username "${nextUsername}" sudah digunakan oleh user lain` },
+            { status: 400 }
+          );
+        }
+      }
+
       if (body.password && String(body.password).trim() !== "") {
-        const hashed = await hashPassword(String(body.password));
+        const hashed = await hashPassword(String(body.password).trim());
         await query(`UPDATE admin SET password = $1 WHERE id = $2`, [hashed, id]);
       }
 
       await query(
         `UPDATE admin
-         SET nm_pengguna = COALESCE($1, nm_pengguna),
-             id_grup = COALESCE($2, id_grup),
-             level = COALESCE($3, level),
-             status = COALESCE($4, status),
-             kunci = COALESCE($5, kunci)
-         WHERE id = $6`,
+         SET username = COALESCE($1, username),
+             nm_pengguna = COALESCE($2, nm_pengguna),
+             id_grup = COALESCE($3, id_grup),
+             level = COALESCE($4, level),
+             kd_bidang = COALESCE($5, kd_bidang),
+             kd_unit = COALESCE($6, kd_unit),
+             kd_sub = COALESCE($7, kd_sub),
+             kd_upb = COALESCE($8, kd_upb),
+             ket = COALESCE($9, ket),
+             status = COALESCE($10, status),
+             kunci = COALESCE($11, kunci)
+         WHERE id = $12`,
         [
-          body.nm_pengguna ?? null,
+          nextUsername,
+          body.nm_pengguna !== undefined ? String(body.nm_pengguna).trim() : null,
           body.id_grup ?? null,
           body.level ?? null,
+          body.kd_bidang !== undefined ? String(body.kd_bidang) : null,
+          body.kd_unit !== undefined ? String(body.kd_unit) : null,
+          body.kd_sub !== undefined ? String(body.kd_sub) : null,
+          body.kd_upb !== undefined ? String(body.kd_upb) : null,
+          body.ket !== undefined ? String(body.ket) : null,
           body.status !== undefined ? Number(body.status) : null,
           body.kunci !== undefined ? Number(body.kunci) : null,
           id,
@@ -272,6 +326,16 @@ export async function DELETE(request: NextRequest) {
   const id = Number(searchParams.get("id"));
   if (section === "ttd" && id) {
     await query(`DELETE FROM tbl_ttd WHERE id = $1`, [id]);
+    return NextResponse.json({ ok: true });
+  }
+  if (section === "users" && id) {
+    if (session.id_grup !== "01") {
+      return NextResponse.json({ error: "Hanya Admin Super yang dapat menghapus user" }, { status: 403 });
+    }
+    if (id === session.id) {
+      return NextResponse.json({ error: "Tidak dapat menghapus akun Anda sendiri yang sedang aktif" }, { status: 400 });
+    }
+    await query(`DELETE FROM admin WHERE id = $1`, [id]);
     return NextResponse.json({ ok: true });
   }
   return NextResponse.json({ error: "Permintaan hapus tidak valid" }, { status: 400 });

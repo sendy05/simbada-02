@@ -13,6 +13,26 @@ export async function GET(request: NextRequest) {
   const q = (searchParams.get("q") || "").trim();
 
   try {
+    if (type === "bidang") {
+      const params: unknown[] = [];
+      const where: string[] = [];
+      if (session.level !== "1" && session.kd_unit) {
+        const parts = session.kd_unit.split(".");
+        if (parts.length >= 3) {
+          params.push(parts[2]);
+          where.push(`kd_bidang = $${params.length}`);
+        }
+      }
+      const { rows } = await query(
+        `SELECT kd_bidang, TRIM(nm_bidang) AS nm_bidang
+         FROM ms_bidang
+         ${where.length ? "WHERE " + where.join(" AND ") : ""}
+         ORDER BY kd_bidang ASC`,
+        params
+      );
+      return NextResponse.json({ data: rows });
+    }
+
     if (type === "units") {
       const params: unknown[] = [];
       const where: string[] = [];
@@ -20,11 +40,44 @@ export async function GET(request: NextRequest) {
         params.push(session.kd_unit);
         where.push(`kd_unit = $${params.length}`);
       }
+      const kdBidang = searchParams.get("kd_bidang");
+      if (kdBidang) {
+        params.push(kdBidang);
+        where.push(`kd_bidang = $${params.length}`);
+      }
       const { rows } = await query(
-        `SELECT kd_unit, nm_unit, kd_skpd, kd_skpd_baru, alamat
+        `SELECT kd_bidang, kd_unit, TRIM(nm_unit) AS nm_unit, kd_skpd, kd_skpd_baru, alamat
          FROM ms_unit
          ${where.length ? "WHERE " + where.join(" AND ") : ""}
          ORDER BY kd_unit ASC`,
+        params
+      );
+      return NextResponse.json({ data: rows });
+    }
+
+    if (type === "sub_units") {
+      const params: unknown[] = [];
+      const where: string[] = [];
+      if (session.level === "4" && session.kd_sub) {
+        params.push(session.kd_sub);
+        where.push(`kd_sub = $${params.length}`);
+      } else if (session.level === "3" && session.kd_sub) {
+        params.push(session.kd_sub);
+        where.push(`kd_sub = $${params.length}`);
+      } else if (session.level === "2" && session.kd_unit) {
+        params.push(session.kd_unit);
+        where.push(`kd_unit = $${params.length}`);
+      }
+      const kdUnit = searchParams.get("kd_unit");
+      if (kdUnit) {
+        params.push(kdUnit);
+        where.push(`kd_unit = $${params.length}`);
+      }
+      const { rows } = await query(
+        `SELECT kd_bidang, kd_unit, kd_sub, TRIM(nm_sub_unit) AS nm_sub_unit, kd_skpd
+         FROM ms_sub_unit
+         ${where.length ? "WHERE " + where.join(" AND ") : ""}
+         ORDER BY kd_sub ASC`,
         params
       );
       return NextResponse.json({ data: rows });
@@ -43,6 +96,11 @@ export async function GET(request: NextRequest) {
         params.push(`${session.kd_unit}%`);
         where.push(`kd_upb LIKE $${params.length}`);
       }
+      const kdSub = searchParams.get("kd_sub");
+      if (kdSub) {
+        params.push(kdSub);
+        where.push(`kd_sub = $${params.length}`);
+      }
       const kdUnit = searchParams.get("kd_unit");
       if (kdUnit) {
         params.push(`${kdUnit}%`);
@@ -53,7 +111,7 @@ export async function GET(request: NextRequest) {
         where.push(`(kd_upb ILIKE $${params.length} OR nm_upb ILIKE $${params.length})`);
       }
       const { rows } = await query(
-        `SELECT kd_upb, nm_upb, kd_unit, kd_sub, kd_skpd
+        `SELECT kd_upb, TRIM(nm_upb) AS nm_upb, kd_unit, kd_sub, kd_bidang, kd_skpd
          FROM ms_upb
          ${where.length ? "WHERE " + where.join(" AND ") : ""}
          ORDER BY kd_upb ASC
@@ -61,6 +119,26 @@ export async function GET(request: NextRequest) {
         params
       );
       return NextResponse.json({ data: rows });
+    }
+
+    if (type === "rkbmd_years") {
+      const { rows } = await query<{ thn: number }>(
+        `SELECT DISTINCT EXTRACT(YEAR FROM tgl)::int AS thn
+         FROM tbl_rkbmd
+         WHERE tgl IS NOT NULL
+         ORDER BY thn DESC`
+      );
+      return NextResponse.json({ data: rows.map((r) => String(r.thn)) });
+    }
+
+    if (type === "rkpbmd_years") {
+      const { rows } = await query<{ thn: number }>(
+        `SELECT DISTINCT EXTRACT(YEAR FROM tgl)::int AS thn
+         FROM tbl_rkpbmd
+         WHERE tgl IS NOT NULL
+         ORDER BY thn DESC`
+      );
+      return NextResponse.json({ data: rows.map((r) => String(r.thn)) });
     }
 
     if (type === "ruangan") {
